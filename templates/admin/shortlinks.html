@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>短链系统 - 短链管理</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css" rel="stylesheet">
+</head>
+<body>
+    <nav class="navbar navbar-expand-lg navbar-dark bg-primary">
+        <div class="container">
+            <a class="navbar-brand" href="#">短链系统</a>
+            <div class="navbar-nav ms-auto">
+                <a class="nav-link" href="/admin/logout">退出</a>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container mt-4">
+        <div class="row">
+            <div class="col-md-3">
+                <div class="list-group">
+                    <a href="/admin/dashboard" class="list-group-item list-group-item-action">
+                        <i class="bi bi-speedometer2"></i> 仪表板
+                    </a>
+                    <a href="/admin/shortlinks" class="list-group-item list-group-item-action active">
+                        <i class="bi bi-link-45deg"></i> 短链管理
+                    </a>
+                    <a href="/admin/iprules" class="list-group-item list-group-item-action">
+                        <i class="bi bi-shield-check"></i> IP规则
+                    </a>
+                    <a href="/admin/ipregkeys" class="list-group-item list-group-item-action">
+                        <i class="bi bi-key"></i> Key管理
+                    </a>
+                    <a href="/admin/logs" class="list-group-item list-group-item-action">
+                        <i class="bi bi-journal-text"></i> 访问日志
+                    </a>
+                </div>
+            </div>
+            <div class="col-md-9">
+                <div class="d-flex justify-content-between align-items-center mb-4">
+                    <h2>短链管理</h2>
+                    <button class="btn btn-primary" id="openAddShortLinkBtn">
+                        <i class="bi bi-plus"></i> 新增短链
+                    </button>
+                </div>
+                
+                <div class="card">
+                    <div class="card-body">
+                        <div class="table-responsive">
+                            <table class="table table-striped">
+                                <thead>
+                                    <tr>
+                                        <th>ID</th>
+                                        <th>标题</th>
+                                        <th>短链</th>
+                                        <th>点击数</th>
+                                        <th>状态</th>
+                                        <th>创建时间</th>
+                                        <th>操作</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {{range .links}}
+                                    <tr>
+                                        <td>{{.ID}}</td>
+                                        <td>{{.Title}}</td>
+                                        <td><code>{{.ShortCode}}</code></td>
+                                        <td>{{.Clicks}}</td>
+                                        <td>
+                                            {{if eq .Status 1}}
+                                            <span class="badge bg-success">启用</span>
+                                            {{else}}
+                                            <span class="badge bg-danger">禁用</span>
+                                            {{end}}
+                                        </td>
+                                        <td>{{.CreateTime.Format "2006-01-02 15:04:05"}}</td>
+                                        <td>
+                                            <button class="btn btn-sm btn-outline-primary edit-link-btn" data-id="{{.ID}}">编辑</button>
+                                            <button class="btn btn-sm btn-outline-danger delete-link-btn" data-id="{{.ID}}">删除</button>
+                                        </td>
+                                    </tr>
+                                    {{end}}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 新增短链 Modal -->
+                <div class="modal fade" id="addShortLinkModal" tabindex="-1" aria-labelledby="addShortLinkModalLabel" aria-hidden="true">
+                  <div class="modal-dialog modal-lg">
+                    <div class="modal-content">
+                      <div class="modal-header">
+                        <h5 class="modal-title" id="addShortLinkModalLabel">新增短链</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                      </div>
+                      <div class="modal-body">
+                        <form id="addShortLinkForm">
+                          <div class="mb-3">
+                            <label class="form-label">标题</label>
+                            <input type="text" class="form-control" name="title" required>
+                          </div>
+                          <div class="mb-3">
+                            <label class="form-label">原始URL（每行一个）</label>
+                            <textarea class="form-control" name="original_urls" rows="4" placeholder="https://a.com&#10;https://b.com" required></textarea>
+                          </div>
+                          <div class="mb-3">
+                            <label class="form-label">不符合规则后的跳转地址（可选）</label>
+                            <input type="text" class="form-control" name="fallback_url" placeholder="https://example.com">
+                          </div>
+<!--                          <div class="mb-3">-->
+<!--                            <label class="form-label">备注（可选）</label>-->
+<!--                            <input type="text" class="form-control" name="remark">-->
+<!--                          </div>-->
+<!--                          <div class="mb-3">-->
+<!--                            <label class="form-label">过期时间（可选）</label>-->
+<!--                            <input type="datetime-local" class="form-control" name="expire_time">-->
+<!--                          </div>-->
+                          <div class="mb-3">
+                            <label class="form-label">状态</label>
+                            <select class="form-select" name="status">
+                              <option value="1" selected>启用</option>
+                              <option value="0">禁用</option>
+                            </select>
+                          </div>
+                        </form>
+                      </div>
+                      <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                        <button type="button" class="btn btn-primary" id="submitAddShortLink">保存</button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- 编辑短链 Modal -->
+                <div class="modal fade" id="editShortLinkModal" tabindex="-1" aria-labelledby="editShortLinkModalLabel" aria-hidden="true">
+                  <div class="modal-dialog modal-lg">
+                    <div class="modal-content">
+                      <div class="modal-header">
+                        <h5 class="modal-title" id="editShortLinkModalLabel">编辑短链</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                      </div>
+                      <div class="modal-body">
+                        <form id="editShortLinkForm">
+                          <input type="hidden" name="id" />
+                          <div class="mb-3">
+                            <label class="form-label">标题</label>
+                            <input type="text" class="form-control" name="title" required>
+                          </div>
+                          <div class="mb-3">
+                            <label class="form-label">原始URL（每行一个）</label>
+                            <textarea class="form-control" name="original_urls" rows="4" required></textarea>
+                          </div>
+                          <div class="mb-3">
+                            <label class="form-label">不符合规则后的跳转地址（可选）</label>
+                            <input type="text" class="form-control" name="fallback_url">
+                          </div>
+<!--                          <div class="mb-3">-->
+<!--                            <label class="form-label">备注（可选）</label>-->
+<!--                            <input type="text" class="form-control" name="remark">-->
+<!--                          </div>-->
+<!--                          <div class="mb-3">-->
+<!--                            <label class="form-label">过期时间（可选）</label>-->
+<!--                            <input type="datetime-local" class="form-control" name="expire_time">-->
+<!--                          </div>-->
+                          <div class="mb-3">
+                            <label class="form-label">状态</label>
+                            <select class="form-select" name="status">
+                              <option value="1">启用</option>
+                              <option value="0">禁用</option>
+                            </select>
+                          </div>
+                        </form>
+                      </div>
+                      <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                        <button type="button" class="btn btn-primary" id="submitEditShortLink">保存</button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+      document.addEventListener('DOMContentLoaded', function () {
+        var modalEl = document.getElementById('addShortLinkModal');
+        var openBtn = document.getElementById('openAddShortLinkBtn');
+        var modalInstance = null;
+        try {
+          if (window.bootstrap && bootstrap.Modal) {
+            modalInstance = new bootstrap.Modal(modalEl, { backdrop: true, keyboard: true });
+          }
+        } catch (e) {}
+        if (openBtn) {
+          openBtn.addEventListener('click', function () {
+            if (modalInstance) {
+              modalInstance.show();
+            } else {
+              modalEl.style.display = 'block';
+              modalEl.classList.add('show');
+            }
+          });
+        }
+      });
+
+      document.getElementById('submitAddShortLink').addEventListener('click', function() {
+        const form = document.getElementById('addShortLinkForm');
+        const formData = new FormData(form);
+        const title = formData.get('title');
+        const originalUrls = (formData.get('original_urls') || '').toString().split('\n').map(s => s.trim()).filter(Boolean);
+        const fallbackUrl = formData.get('fallback_url');
+        // const remark = formData.get('remark');
+        // const expireTime = formData.get('expire_time');
+        const status = parseInt(formData.get('status')) || 1;
+
+        fetch('/api/shortlinks', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            title: title,
+            original_urls: originalUrls,
+            fallback_url: fallbackUrl,
+            // remark: remark,
+            // expire_time: expireTime ? new Date(expireTime).toISOString() : null,
+            status: status
+          })
+        }).then(r => r.json()).then(_ => {
+          location.reload();
+        }).catch(err => {
+          alert('创建失败: ' + err);
+        });
+      });
+
+      // 工具：格式化ISO时间到 datetime-local
+      function toDatetimeLocalValue(iso) {
+        if (!iso) return '';
+        try {
+          const d = new Date(iso);
+          const pad = n => String(n).padStart(2, '0');
+          const yyyy = d.getFullYear();
+          const mm = pad(d.getMonth() + 1);
+          const dd = pad(d.getDate());
+          const hh = pad(d.getHours());
+          const mi = pad(d.getMinutes());
+          return `${yyyy}-${mm}-${dd}T${hh}:${mi}`;
+        } catch (_) { return ''; }
+      }
+
+      // 编辑：打开并加载数据
+      const editModalEl = document.getElementById('editShortLinkModal');
+      let editModalInstance = null;
+      try { if (window.bootstrap && bootstrap.Modal) { editModalInstance = new bootstrap.Modal(editModalEl); } } catch (e) {}
+
+      document.querySelectorAll('.edit-link-btn').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const id = btn.getAttribute('data-id');
+          try {
+            const res = await fetch(`/api/shortlinks/${id}`);
+            if (!res.ok) throw new Error(await res.text());
+            const data = await res.json();
+            const form = document.getElementById('editShortLinkForm');
+            form.querySelector('[name="id"]').value = data.id;
+            form.querySelector('[name="title"]').value = data.title || '';
+            form.querySelector('[name="original_urls"]').value = (data.original_urls || []).join('\n');
+            form.querySelector('[name="fallback_url"]').value = data.fallback_url || '';
+            // form.querySelector('[name="remark"]').value = data.remark || '';
+            // form.querySelector('[name="expire_time"]').value = toDatetimeLocalValue(data.expire_time);
+            form.querySelector('[name="status"]').value = (data.status ?? 1);
+            if (editModalInstance) { editModalInstance.show(); } else { editModalEl.style.display = 'block'; editModalEl.classList.add('show'); }
+          } catch (err) {
+            alert('加载失败: ' + err);
+          }
+        });
+      });
+
+      // 编辑：提交
+      document.getElementById('submitEditShortLink').addEventListener('click', async () => {
+        const form = document.getElementById('editShortLinkForm');
+        const id = form.querySelector('[name="id"]').value;
+        const formData = new FormData(form);
+        const title = formData.get('title');
+        const originalUrls = (formData.get('original_urls') || '').toString().split('\n').map(s => s.trim()).filter(Boolean);
+        const fallbackUrl = formData.get('fallback_url');
+        // const remark = formData.get('remark');
+        // const expireTime = formData.get('expire_time');
+        const status = parseInt(formData.get('status')) || 1;
+        try {
+          const res = await fetch(`/api/shortlinks/${id}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              title: title,
+              original_urls: originalUrls,
+              fallback_url: fallbackUrl,
+              // remark: remark,
+              // expire_time: expireTime ? new Date(expireTime).toISOString() : null,
+              status: status
+            })
+          });
+          if (!res.ok) throw new Error(await res.text());
+          location.reload();
+        } catch (err) {
+          alert('保存失败: ' + err);
+        }
+      });
+
+      // 删除
+      document.querySelectorAll('.delete-link-btn').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const id = btn.getAttribute('data-id');
+          if (!confirm('确认删除该短链吗？')) return;
+          try {
+            const res = await fetch(`/api/shortlinks/${id}`, { method: 'DELETE' });
+            if (!res.ok) throw new Error(await res.text());
+            location.reload();
+          } catch (err) {
+            alert('删除失败: ' + err);
+          }
+        });
+      });
+    </script>
+</body>
+</html>

@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>短链系统 - Key管理</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css" rel="stylesheet">
+</head>
+<body>
+  <nav class="navbar navbar-expand-lg navbar-dark bg-primary">
+    <div class="container">
+      <a class="navbar-brand" href="#">短链系统</a>
+      <div class="navbar-nav ms-auto">
+        <a class="nav-link" href="/admin/logout">退出</a>
+      </div>
+    </div>
+  </nav>
+
+  <div class="container mt-4">
+    <div class="row">
+      <div class="col-md-3">
+        <div class="list-group">
+          <a href="/admin/dashboard" class="list-group-item list-group-item-action">
+            <i class="bi bi-speedometer2"></i> 仪表板
+          </a>
+          <a href="/admin/shortlinks" class="list-group-item list-group-item-action">
+            <i class="bi bi-link-45deg"></i> 短链管理
+          </a>
+          <a href="/admin/iprules" class="list-group-item list-group-item-action">
+            <i class="bi bi-shield-check"></i> IP规则
+          </a>
+          <a href="/admin/ipregkeys" class="list-group-item list-group-item-action active">
+            <i class="bi bi-key"></i> Key管理
+          </a>
+          <a href="/admin/logs" class="list-group-item list-group-item-action">
+            <i class="bi bi-journal-text"></i> 访问日志
+          </a>
+        </div>
+      </div>
+      <div class="col-md-9">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+          <h2>Key管理</h2>
+          <button class="btn btn-primary" id="openAddKeyBtn">
+            <i class="bi bi-plus"></i> 新增Key
+          </button>
+        </div>
+
+        <div class="card">
+          <div class="card-body">
+            <div class="table-responsive">
+              <table class="table table-striped">
+                <thead>
+                  <tr>
+                    <th>ID</th>
+                    <th>Key</th>
+                    <th>状态</th>
+                    <th>剩余积分</th>
+                    <th>操作</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {{range .keys}}
+                  <tr>
+                    <td>{{.ID}}</td>
+                    <td><code>{{.Key}}</code></td>
+                    <td>{{.Status}}</td>
+                    <td>{{.Credits}}</td>
+                    <td>
+                      <button class="btn btn-sm btn-outline-primary edit-key-btn" data-id="{{.ID}}" data-key="{{.Key}}">编辑</button>
+                      <button class="btn btn-sm btn-outline-danger delete-key-btn" data-id="{{.ID}}">删除</button>
+                    </td>
+                  </tr>
+                  {{end}}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- 新增Key Modal -->
+        <div class="modal fade" id="addKeyModal" tabindex="-1" aria-labelledby="addKeyModalLabel" aria-hidden="true">
+          <div class="modal-dialog">
+            <div class="modal-content">
+              <div class="modal-header">
+                <h5 class="modal-title" id="addKeyModalLabel">新增Key</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+              </div>
+              <div class="modal-body">
+                <form id="addKeyForm">
+                  <div class="mb-3">
+                    <label class="form-label">Key</label>
+                    <input type="text" class="form-control" name="key" required>
+                  </div>
+                </form>
+              </div>
+              <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                <button type="button" class="btn btn-primary" id="submitAddKey">保存</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 编辑Key Modal -->
+        <div class="modal fade" id="editKeyModal" tabindex="-1" aria-labelledby="editKeyModalLabel" aria-hidden="true">
+          <div class="modal-dialog">
+            <div class="modal-content">
+              <div class="modal-header">
+                <h5 class="modal-title" id="editKeyModalLabel">编辑Key</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+              </div>
+              <div class="modal-body">
+                <form id="editKeyForm">
+                  <input type="hidden" name="id" />
+                  <div class="mb-3">
+                    <label class="form-label">Key</label>
+                    <input type="text" class="form-control" name="key" required>
+                  </div>
+                </form>
+              </div>
+              <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                <button type="button" class="btn btn-primary" id="submitEditKey">保存</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+  <script>
+    // 打开新增
+    const addKeyModalEl = document.getElementById('addKeyModal');
+    let addKeyModalInstance = null;
+    try { if (window.bootstrap && bootstrap.Modal) { addKeyModalInstance = new bootstrap.Modal(addKeyModalEl); } } catch (e) {}
+    document.getElementById('openAddKeyBtn').addEventListener('click', () => {
+      if (addKeyModalInstance) addKeyModalInstance.show(); else { addKeyModalEl.style.display='block'; addKeyModalEl.classList.add('show'); }
+    });
+
+    // 提交新增
+    document.getElementById('submitAddKey').addEventListener('click', async () => {
+      const form = document.getElementById('addKeyForm');
+      const formData = new FormData(form);
+      const key = formData.get('key');
+      try {
+        const res = await fetch('/api/ipregkeys', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key }) });
+        if (!res.ok) throw new Error(await res.text());
+        location.reload();
+      } catch (err) { alert('创建失败: ' + err); }
+    });
+
+    // 打开编辑
+    const editKeyModalEl = document.getElementById('editKeyModal');
+    let editKeyModalInstance = null;
+    try { if (window.bootstrap && bootstrap.Modal) { editKeyModalInstance = new bootstrap.Modal(editKeyModalEl); } } catch (e) {}
+    document.querySelectorAll('.edit-key-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const id = btn.getAttribute('data-id');
+        const key = btn.getAttribute('data-key');
+        const form = document.getElementById('editKeyForm');
+        form.querySelector('[name="id"]').value = id;
+        form.querySelector('[name="key"]').value = key;
+        if (editKeyModalInstance) editKeyModalInstance.show(); else { editKeyModalEl.style.display='block'; editKeyModalEl.classList.add('show'); }
+      });
+    });
+
+    // 提交编辑
+    document.getElementById('submitEditKey').addEventListener('click', async () => {
+      const form = document.getElementById('editKeyForm');
+      const id = form.querySelector('[name="id"]').value;
+      const formData = new FormData(form);
+      const key = formData.get('key');
+      try {
+        const res = await fetch(`/api/ipregkeys?id=${id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key }) });
+        if (!res.ok) throw new Error(await res.text());
+        location.reload();
+      } catch (err) { alert('保存失败: ' + err); }
+    });
+
+    // 删除
+    document.querySelectorAll('.delete-key-btn').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const id = btn.getAttribute('data-id');
+        if (!confirm('确认删除该Key吗？')) return;
+        try {
+          const res = await fetch(`/api/ipregkeys?id=${id}`, { method: 'DELETE' });
+          if (!res.ok) throw new Error(await res.text());
+          location.reload();
+        } catch (err) { alert('删除失败: ' + err); }
+      });
+    });
+  </script>
+</body>
+</html>

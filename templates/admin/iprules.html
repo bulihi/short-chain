@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>短链系统 - IP规则管理</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css" rel="stylesheet">
+</head>
+<body>
+    <nav class="navbar navbar-expand-lg navbar-dark bg-primary">
+        <div class="container">
+            <a class="navbar-brand" href="#">短链系统</a>
+            <div class="navbar-nav ms-auto">
+                <a class="nav-link" href="/admin/logout">退出</a>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container mt-4">
+        <div class="row">
+            <div class="col-md-3">
+                <div class="list-group">
+                    <a href="/admin/dashboard" class="list-group-item list-group-item-action">
+                        <i class="bi bi-speedometer2"></i> 仪表板
+                    </a>
+                    <a href="/admin/shortlinks" class="list-group-item list-group-item-action">
+                        <i class="bi bi-link-45deg"></i> 短链管理
+                    </a>
+                    <a href="/admin/iprules" class="list-group-item list-group-item-action active">
+                        <i class="bi bi-shield-check"></i> IP规则
+                    </a>
+                    <a href="/admin/ipregkeys" class="list-group-item list-group-item-action">
+                        <i class="bi bi-key"></i> Key管理
+                    </a>
+                    <a href="/admin/logs" class="list-group-item list-group-item-action">
+                        <i class="bi bi-journal-text"></i> 访问日志
+                    </a>
+                </div>
+            </div>
+            <div class="col-md-9">
+                <div class="d-flex justify-content-between align-items-center mb-4">
+                    <h2>IP规则管理</h2>
+                    <button class="btn btn-primary" id="openAddRuleBtn">
+                        <i class="bi bi-plus"></i> 新增规则
+                    </button>
+                </div>
+                
+                <div class="card">
+                    <div class="card-body">
+                        <div class="table-responsive">
+                            <table class="table table-striped">
+                                <thead>
+                                    <tr>
+                                        <th>ID</th>
+                                        <th>IP地址</th>
+                                        <th>IP段</th>
+                                        <th>类型</th>
+                                        <th>备注</th>
+                                        <th>状态</th>
+                                        <th>创建时间</th>
+                                        <th>操作</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {{range .rules}}
+                                    <tr>
+                                        <td>{{.ID}}</td>
+                                        <td>{{.IP}}</td>
+                                        <td>{{.IPRange}}</td>
+                                        <td>
+                                            {{if eq .Type "whitelist"}}
+                                            <span class="badge bg-success">白名单</span>
+                                            {{else}}
+                                            <span class="badge bg-danger">黑名单</span>
+                                            {{end}}
+                                        </td>
+                                        <td>{{.Remark}}</td>
+                                        <td>
+                                            {{if eq .Status 1}}
+                                            <span class="badge bg-success">启用</span>
+                                            {{else}}
+                                            <span class="badge bg-danger">禁用</span>
+                                            {{end}}
+                                        </td>
+                                        <td>{{.CreateTime.Format "2006-01-02 15:04:05"}}</td>
+                                        <td>
+                                            <button class="btn btn-sm btn-outline-primary edit-rule-btn" data-id="{{.ID}}">编辑</button>
+                                            <button class="btn btn-sm btn-outline-danger delete-rule-btn" data-id="{{.ID}}">删除</button>
+                                        </td>
+                                    </tr>
+                                    {{end}}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 新增规则 Modal -->
+                <div class="modal fade" id="addRuleModal" tabindex="-1" aria-labelledby="addRuleModalLabel" aria-hidden="true">
+                  <div class="modal-dialog">
+                    <div class="modal-content">
+                      <div class="modal-header">
+                        <h5 class="modal-title" id="addRuleModalLabel">新增IP规则</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                      </div>
+                      <div class="modal-body">
+                        <form id="addRuleForm">
+                          <div class="mb-3">
+                            <label class="form-label">类型</label>
+                            <select class="form-select" name="type">
+                              <option value="whitelist">白名单</option>
+                              <option value="blacklist">黑名单</option>
+                            </select>
+                          </div>
+                          <div class="mb-3">
+                            <label class="form-label">IP地址（可选）</label>
+                            <input type="text" class="form-control" name="ip" placeholder="1.2.3.4">
+                          </div>
+                          <div class="mb-3">
+                            <label class="form-label">IP段（可选，CIDR或范围）</label>
+                            <input type="text" class="form-control" name="ip_range" placeholder="192.168.1.0/24 或 1.2.3.4-1.2.3.200">
+                          </div>
+                          <div class="mb-3">
+                            <label class="form-label">备注（可选）</label>
+                            <input type="text" class="form-control" name="remark">
+                          </div>
+                          <div class="mb-3">
+                            <label class="form-label">状态</label>
+                            <select class="form-select" name="status">
+                              <option value="1" selected>启用</option>
+                              <option value="0">禁用</option>
+                            </select>
+                          </div>
+                        </form>
+                      </div>
+                      <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                        <button type="button" class="btn btn-primary" id="submitAddRule">保存</button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- 编辑规则 Modal -->
+                <div class="modal fade" id="editRuleModal" tabindex="-1" aria-labelledby="editRuleModalLabel" aria-hidden="true">
+                  <div class="modal-dialog">
+                    <div class="modal-content">
+                      <div class="modal-header">
+                        <h5 class="modal-title" id="editRuleModalLabel">编辑规则</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                      </div>
+                      <div class="modal-body">
+                        <form id="editRuleForm">
+                          <input type="hidden" name="id" />
+                          <div class="mb-3">
+                            <label class="form-label">类型</label>
+                            <select class="form-select" name="type">
+                              <option value="whitelist">白名单</option>
+                              <option value="blacklist">黑名单</option>
+                            </select>
+                          </div>
+                          <div class="mb-3">
+                            <label class="form-label">IP地址（可选）</label>
+                            <input type="text" class="form-control" name="ip">
+                          </div>
+                          <div class="mb-3">
+                            <label class="form-label">IP段（可选，CIDR或范围）</label>
+                            <input type="text" class="form-control" name="ip_range">
+                          </div>
+                          <div class="mb-3">
+                            <label class="form-label">备注（可选）</label>
+                            <input type="text" class="form-control" name="remark">
+                          </div>
+                          <div class="mb-3">
+                            <label class="form-label">状态</label>
+                            <select class="form-select" name="status">
+                              <option value="1">启用</option>
+                              <option value="0">禁用</option>
+                            </select>
+                          </div>
+                        </form>
+                      </div>
+                      <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                        <button type="button" class="btn btn-primary" id="submitEditRule">保存</button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+      document.addEventListener('DOMContentLoaded', function () {
+        var modalEl = document.getElementById('addRuleModal');
+        var openBtn = document.getElementById('openAddRuleBtn');
+        var modalInstance = null;
+        try {
+          if (window.bootstrap && bootstrap.Modal) {
+            modalInstance = new bootstrap.Modal(modalEl, { backdrop: true, keyboard: true });
+          }
+        } catch (e) {}
+        if (openBtn) {
+          openBtn.addEventListener('click', function () {
+            if (modalInstance) {
+              modalInstance.show();
+            } else {
+              modalEl.style.display = 'block';
+              modalEl.classList.add('show');
+            }
+          });
+        }
+      });
+
+      document.getElementById('submitAddRule').addEventListener('click', function() {
+        const form = document.getElementById('addRuleForm');
+        const formData = new FormData(form);
+        const type = formData.get('type');
+        const ip = formData.get('ip');
+        const ipRange = formData.get('ip_range');
+        const remark = formData.get('remark');
+        const status = parseInt(formData.get('status')) || 1;
+
+        fetch('/api/iprules', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            type: type,
+            ip: ip,
+            ip_range: ipRange,
+            remark: remark,
+            status: status
+          })
+        }).then(r => r.json()).then(_ => {
+          location.reload();
+        }).catch(err => {
+          alert('创建失败: ' + err);
+        });
+      });
+
+      // 编辑：打开并填充（由于后端无按ID查询接口，直接从表格元素读取较简单场景下可行；生产建议补充 /api/iprules/{id}）
+      const editRuleModalEl = document.getElementById('editRuleModal');
+      let editRuleModalInstance = null;
+      try { if (window.bootstrap && bootstrap.Modal) { editRuleModalInstance = new bootstrap.Modal(editRuleModalEl); } } catch (e) {}
+
+      document.querySelectorAll('.edit-rule-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const tr = btn.closest('tr');
+          const id = btn.getAttribute('data-id');
+          const tds = tr.querySelectorAll('td');
+          const ip = tds[1].textContent.trim();
+          const ipRange = tds[2].textContent.trim();
+          const typeText = tds[3].textContent.trim();
+          const remark = tds[4].textContent.trim();
+          const statusText = tds[5].textContent.trim();
+          const form = document.getElementById('editRuleForm');
+          form.querySelector('[name="id"]').value = id;
+          form.querySelector('[name="ip"]').value = ip === '-' ? '' : ip;
+          form.querySelector('[name="ip_range"]').value = ipRange === '-' ? '' : ipRange;
+          form.querySelector('[name="type"]').value = typeText.includes('白') ? 'whitelist' : 'blacklist';
+          form.querySelector('[name="remark"]').value = remark === '-' ? '' : remark;
+          form.querySelector('[name="status"]').value = statusText.includes('启用') ? '1' : '0';
+          if (editRuleModalInstance) { editRuleModalInstance.show(); } else { editRuleModalEl.style.display = 'block'; editRuleModalEl.classList.add('show'); }
+        });
+      });
+
+      // 编辑提交
+      document.getElementById('submitEditRule').addEventListener('click', async () => {
+        const form = document.getElementById('editRuleForm');
+        const id = form.querySelector('[name="id"]').value;
+        const formData = new FormData(form);
+        const body = {
+          type: formData.get('type'),
+          ip: formData.get('ip'),
+          ip_range: formData.get('ip_range'),
+          remark: formData.get('remark'),
+          status: parseInt(formData.get('status')) || 1
+        };
+        try {
+          const res = await fetch(`/api/iprules?id=${id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+          if (!res.ok) throw new Error(await res.text());
+          location.reload();
+        } catch (err) { alert('保存失败: ' + err); }
+      });
+
+      // 删除
+      document.querySelectorAll('.delete-rule-btn').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const id = btn.getAttribute('data-id');
+          if (!confirm('确认删除该规则吗？')) return;
+          try {
+            const res = await fetch(`/api/iprules?id=${id}`, { method: 'DELETE' });
+            if (!res.ok) throw new Error(await res.text());
+            location.reload();
+          } catch (err) { alert('删除失败: ' + err); }
+        });
+      });
+    </script>
+</body>
+</html>
